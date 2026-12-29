@@ -40,6 +40,18 @@ Open the link at once and send it to nobody: whoever opens it first is the owner
 
 **Next: [the guide](https://docs.cmdop.ai/guides/self-hosted).** It adds your computers and agents, brings a backup back, and says what does not work yet, such as the phone apps.
 
+### A container as one of its computers
+
+On another machine than the server's, with your own name in the last line:
+
+```sh
+docker run -d --name cmdop --hostname my-container --restart unless-stopped \
+  -e CMDOP_RESTARTED_BY_CONTAINER=1 -v cmdop-home:/home/cmdop ghcr.io/commandoperator/cmdop
+docker exec -it cmdop cmdop setup --server wss://cmdop.example.com/ws/machine
+```
+
+Then let it in on your server's page, under **Computers**. Do not type your email into that container: the email signs in to CMDOP's own server, not to yours.
+
 ## Keep it safe
 
 - **Whoever controls this server controls your computers.** Do not let agents run commands on its machine.
