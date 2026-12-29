@@ -2,7 +2,7 @@
 name: cmdop-server
 services:
   server:
-    image: ghcr.io/commandoperator/cmdop-server:0.1.81
+    image: ghcr.io/commandoperator/cmdop-server:0.1.82
     restart: unless-stopped
     ports: ["443:443"]
     # Data from an image before 0.1.81 belongs to the user 1000: with it, take the # away.
