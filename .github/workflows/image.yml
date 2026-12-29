@@ -49,7 +49,8 @@ jobs:
           name="${IMAGE#ghcr.io/}"
           bearer=$(curl -sS -u "$GITHUB_ACTOR:$GH_TOKEN" "https://ghcr.io/token?service=ghcr.io&scope=repository:$name:pull" | jq -r '.token // empty')
           code=$(curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $bearer" \
-            -H 'Accept: application/vnd.oci.image.index.v1+json' "https://ghcr.io/v2/$name/manifests/$VERSION")
+            -H 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json' \
+            "https://ghcr.io/v2/$name/manifests/$VERSION")
           case "$code" in
             200) echo "$VERSION is there already, nothing was written"; exit 0 ;;
             401 | 403 | 404) ;; # not there; 401 and 403 are what a package that does not exist yet answers
@@ -57,9 +58,6 @@ jobs:
           esac
           printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           for arch in amd64 arm64; do docker push --quiet "$IMAGE:$VERSION-$arch"; done
-          docker buildx imagetools create -t "$IMAGE:$VERSION" \
-            --annotation "index:org.opencontainers.image.description=A CMDOP server of your own. It costs nothing; its source is not public." \
-            --annotation "index:org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
-            "$IMAGE:$VERSION-amd64" "$IMAGE:$VERSION-arm64"
+          docker buildx imagetools create -t "$IMAGE:$VERSION" "$IMAGE:$VERSION-amd64" "$IMAGE:$VERSION-arm64"
           docker logout ghcr.io
-          docker buildx imagetools inspect "$IMAGE:$VERSION" || true
+          docker buildx imagetools inspect "$IMAGE:$VERSION"
