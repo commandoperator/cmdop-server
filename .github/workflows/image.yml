@@ -1,0 +1,65 @@
+name: Image
+# Makes ghcr.io/commandoperator/cmdop-server:X.Y.Z out of the published, signed files. Started for one version, by hand or by
+# CMDOP's release script. A version that is there already is never written again, and there is no `latest`.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The version that install.cmdop.ai offers now, X.Y.Z
+        required: true
+        type: string
+permissions: {}
+concurrency:
+  group: image
+jobs:
+  image:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/commandoperator/cmdop-server
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Fetch the files and look at their signature
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "not a version"; exit 1; }
+          python3 image/fetch.py "$VERSION" "$RUNNER_TEMP/files"
+          cp /etc/ssl/certs/ca-certificates.crt "$RUNNER_TEMP/files/"
+      - name: Build
+        run: |
+          for arch in amd64 arm64; do
+            docker buildx build --platform "linux/$arch" --provenance=false --load -f image/Dockerfile -t "$IMAGE:$VERSION-$arch" "$RUNNER_TEMP/files"
+          done
+      - name: The program says its version, and the notices and terms that lie beside it
+        run: |
+          server() { docker run --rm --network none "$IMAGE:$VERSION-amd64" "$@"; }
+          server --version | grep -F "cmdop-server $VERSION "
+          server licenses | cmp - "$RUNNER_TEMP/files/NOTICES.txt"
+          server terms | cmp - "$RUNNER_TEMP/files/TERMS.txt"
+      - name: Push, unless this version is there
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          name="${IMAGE#ghcr.io/}"
+          bearer=$(curl -sS -u "$GITHUB_ACTOR:$GH_TOKEN" "https://ghcr.io/token?service=ghcr.io&scope=repository:$name:pull" | jq -r '.token // empty')
+          code=$(curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $bearer" \
+            -H 'Accept: application/vnd.oci.image.index.v1+json' "https://ghcr.io/v2/$name/manifests/$VERSION")
+          case "$code" in
+            200) echo "$VERSION is there already, nothing was written"; exit 0 ;;
+            401 | 403 | 404) ;; # not there; 401 and 403 are what a package that does not exist yet answers
+            *) echo "the registry answered $code"; exit 1 ;;
+          esac
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          for arch in amd64 arm64; do docker push --quiet "$IMAGE:$VERSION-$arch"; done
+          docker buildx imagetools create -t "$IMAGE:$VERSION" \
+            --annotation "index:org.opencontainers.image.description=A CMDOP server of your own. It costs nothing; its source is not public." \
+            --annotation "index:org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            "$IMAGE:$VERSION-amd64" "$IMAGE:$VERSION-arm64"
+          docker logout ghcr.io
+          docker buildx imagetools inspect "$IMAGE:$VERSION" || true
