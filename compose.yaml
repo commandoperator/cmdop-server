@@ -1,0 +1,21 @@
+# A CMDOP server of your own, reached at https://<the name in server.toml>. Only port 443 is open to others.
+name: cmdop-server
+services:
+  server:
+    image: ghcr.io/commandoperator/cmdop-server:0.1.81
+    restart: unless-stopped
+    ports: ["443:443"]
+    # Data from an image before 0.1.81 belongs to the user 1000: with it, take the # away.
+    # user: "1000:1000"
+    volumes:
+      - data:/data
+      - ./server.toml:/data/server.toml:ro
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    ulimits: { nofile: 4096 }
+    logging: { driver: json-file, options: { max-size: 10m, max-file: "3" } }
+    healthcheck:
+      test: ["CMD", "/cmdop-server", "health"]
+volumes:
+  data:

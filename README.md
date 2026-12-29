@@ -1,0 +1,70 @@
+# CMDOP server
+
+Run the server of [CMDOP](https://cmdop.ai) on your own Linux machine. Your AI agents (ChatGPT, Claude, Codex and others) reach your computers through it, under
+your own name.
+
+**It costs nothing. It is not open source.** This repository holds the files that start it with Docker, not its source.
+The image is made [here](.github/workflows/image.yml), from the signed programs that CMDOP publishes. [Terms](https://cmdop.ai/legal/server)
+
+> **Two images, two jobs**
+>
+> - `ghcr.io/commandoperator/cmdop-server`, this one: the **server** that your computers connect to. It needs a name of yours and port 443.
+> - [`ghcr.io/commandoperator/cmdop`](https://github.com/commandoperator/cmdop-docker): a **computer** in a container, for your agents to work in. It needs no open port.
+>
+> Not sure? Take the second. CMDOP already runs a server for you.
+
+This is an **early version**. Do not make it the only way to a computer that you must reach.
+
+## Start it
+
+You need a Linux machine that stays on, with Docker; a name such as `cmdop.example.com` that leads to it; and port 443 open and used by nothing else.
+
+1. Get the files:
+
+   ```sh
+   git clone https://github.com/commandoperator/cmdop-server.git
+   cd cmdop-server
+   ```
+
+2. In `server.toml`, write your own name. Then read the [terms of Let's Encrypt](https://letsencrypt.org/repository/), who give the certificate, and set `accept_terms = true`
+   if you agree.
+
+3. Start it, and make yourself the owner:
+
+   ```sh
+   docker compose up -d
+   docker compose exec server cmdop-server owner link
+   ```
+
+Open the link at once and send it to nobody: whoever opens it first is the owner. No certificate yet? Wait a minute and open it again.
+
+**Next: [the guide](https://docs.cmdop.ai/guides/self-hosted).** It adds your computers and agents, brings a backup back, and says what does not work yet, such as the phone apps.
+
+## Keep it safe
+
+- **Whoever controls this server controls your computers.** Do not let agents run commands on its machine.
+- **It does not tell you about a new version yet.** On this page choose **Watch**, **Custom**, **Releases**. Install a security release the same day.
+- **Docker makes no backup by itself.** This makes one, also while the server runs. Keep it secret:
+
+  ```sh
+  docker compose exec -T server cmdop-server backup - > copy.db
+  ```
+
+- `docker compose down -v` deletes everything that the server knows.
+
+## Update
+
+Make a backup first. Then, in this folder:
+
+```sh
+git pull
+docker compose pull
+docker compose up -d
+```
+
+`git pull` keeps your `server.toml` and brings the new version in `compose.yaml`. There is no `latest` on purpose: a newer version may change the data, and an older one cannot read it afterwards.
+
+---
+
+[Ask a question](https://cmdop.ai/contact) · [Report a security problem](SECURITY.md) · [What changed](https://docs.cmdop.ai/help/changelog) ·
+[Without Docker](https://docs.cmdop.ai/guides/self-hosted)

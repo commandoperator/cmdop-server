@@ -1,0 +1,9 @@
+# The settings of your CMDOP server. After a change: docker compose restart server
+
+# Your own name. It has to lead to this machine.
+url = "https://cmdop.example.com"
+
+[certificate]
+# true is your yes to the terms of Let's Encrypt, https://letsencrypt.org/repository/
+# The server does not start without it.
+accept_terms = false
