@@ -55,8 +55,8 @@ Then let it in on your server's page, under **Computers**. Do not type your emai
 ## Keep it safe
 
 - **Whoever controls this server controls your computers.** Do not let agents run commands on its machine.
-- **It does not tell you about a new version yet.** On this page choose **Watch**, **Custom**, **Releases**. Install a security release the same day.
-- **Docker makes no backup by itself.** This makes one, also while the server runs. Keep it secret:
+- **It updates itself** ([below](#update)). To hear of each version, choose **Watch**, **Custom**, **Releases** on this page.
+- **Keep a backup on another machine.** The copy that the server makes before an update lies beside its data. This makes one, also while the server runs. Keep it secret:
 
   ```sh
   docker compose exec -T server cmdop-server backup - > copy.db
@@ -66,7 +66,23 @@ Then let it in on your server's page, under **Computers**. Do not type your emai
 
 ## Update
 
-Make a backup first. Then, in this folder:
+From 0.1.83 on the server takes new versions by itself, also in Docker. It checks CMDOP's signature, copies the data, tries the new version and goes back if that
+does not work. A version waits for some days and for a quiet hour; one that closes a security hole comes as soon as nobody is working. Expect a short break.
+
+```sh
+docker compose exec server cmdop-server status
+```
+
+This says which version runs and whether an update waits or went back.
+
+To switch it off, add this to `server.toml` and run `docker compose restart`. Security releases do not come by themselves then either:
+
+```toml
+[updates]
+automatic = false
+```
+
+**An older version than 0.1.83**, or by hand: make a backup, then, in this folder:
 
 ```sh
 git pull
@@ -74,7 +90,8 @@ docker compose pull
 docker compose up -d
 ```
 
-`git pull` keeps your `server.toml` and brings the new version in `compose.yaml`. There is no `latest` on purpose: a newer version may change the data, and an older one cannot read it afterwards.
+`git pull` keeps your `server.toml`. The version in `compose.yaml` is the one that a new server begins with; a newer one that the server took by itself stays.
+The tag `latest` is always the version that CMDOP offers now.
 
 ---
 
