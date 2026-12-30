@@ -1,6 +1,7 @@
 name: Image
 # Makes ghcr.io/commandoperator/cmdop-server:X.Y.Z out of the published, signed files. Started for one version, by hand or by
-# CMDOP's release script. A version that is there already is never written again, and there is no `latest`.
+# CMDOP's release script. A version that is there already is never written again. `latest` is the version that install.cmdop.ai offers
+# now, so it also goes back when a version is withdrawn.
 on:
   workflow_dispatch:
     inputs:
@@ -42,7 +43,7 @@ jobs:
           server --version | grep -F "cmdop-server $VERSION "
           server licenses | cmp - "$RUNNER_TEMP/files/NOTICES.txt"
           server terms | cmp - "$RUNNER_TEMP/files/TERMS.txt"
-      - name: Push, unless this version is there
+      - name: Push, unless this version is there, and let latest be this version
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -52,12 +53,18 @@ jobs:
             -H 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json' \
             "https://ghcr.io/v2/$name/manifests/$VERSION")
           case "$code" in
-            200) echo "$VERSION is there already, nothing was written"; exit 0 ;;
-            401 | 403 | 404) ;; # not there; 401 and 403 are what a package that does not exist yet answers
+            200) there=true ;;
+            401 | 403 | 404) there=false ;; # not there; 401 and 403 are what a package that does not exist yet answers
             *) echo "the registry answered $code"; exit 1 ;;
           esac
           printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          for arch in amd64 arm64; do docker push --quiet "$IMAGE:$VERSION-$arch"; done
-          docker buildx imagetools create -t "$IMAGE:$VERSION" "$IMAGE:$VERSION-amd64" "$IMAGE:$VERSION-arm64"
+          if $there; then
+            echo "$VERSION is there already and is not written again"
+          else
+            for arch in amd64 arm64; do docker push --quiet "$IMAGE:$VERSION-$arch"; done
+            docker buildx imagetools create -t "$IMAGE:$VERSION" "$IMAGE:$VERSION-amd64" "$IMAGE:$VERSION-arm64"
+          fi
+          # The first step has seen that this version is the one on offer.
+          docker buildx imagetools create -t "$IMAGE:latest" "$IMAGE:$VERSION"
           docker logout ghcr.io
-          docker buildx imagetools inspect "$IMAGE:$VERSION"
+          docker buildx imagetools inspect "$IMAGE:latest"
