@@ -14,7 +14,7 @@ import urllib.request
 HOME = "https://install.cmdop.ai/releases/server"
 KEYS = {"cmdop-release-2026-11": "aa873cc18eaf6a2810ff8d66d07b2a42bb7e06ef0cb2b2a8c0d0ce691cfba738"}
 PROCESSORS = {"x86_64": "amd64", "aarch64": "arm64"}
-TEXTS = ("NOTICES.txt", "TERMS.txt")
+TEXTS = {"NOTICES.txt": "notices_sha256", "TERMS.txt": "terms_sha256"}
 
 
 def fetch(url):
@@ -67,10 +67,11 @@ def files(version, get=fetch):
             raise SystemExit(f"{one['file']} is not the file that the document names")
         made[f"{docker}/cmdop-server"] = data
     sums = dict(reversed(line.split("  ", 1)) for line in get(f"{HOME}/v/{version}/SHA256SUMS").decode().splitlines())
-    for name in TEXTS:
+    for name, field in TEXTS.items():
         made[name] = get(f"{HOME}/v/{version}/{name}")
-        if sha(made[name]) != sums.get(name):
-            raise SystemExit(f"{name} is not the file that SHA256SUMS names")
+        # The signed document names the texts too, from 0.1.82 on.
+        if sha(made[name]) != sums.get(name) or sha(made[name]) != signed["server"].get(field, sums.get(name)):
+            raise SystemExit(f"{name} is not the file that was published")
     return made
 
 
@@ -82,7 +83,7 @@ def main():
         path.write_bytes(data)
         path.chmod(0o755 if path.name == "cmdop-server" else 0o644)
         print(f"{sha(data)}  {name}")
-    (folder / "data").mkdir()
+    (folder / "own/data").mkdir(parents=True)
 
 
 if __name__ == "__main__":
